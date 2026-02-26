@@ -1,0 +1,19 @@
+[project]
+name = "discord-spy"
+version = "0.1.0"
+description = "Discord message monitor with AI filtering and Feishu notification"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "discord-py-self>=2.1.0",
+    "httpx>=0.28.1",
+    "pydantic>=2.12.5",
+    "pydantic-ai>=1.44.0",
+    "python-dotenv>=1.2.1",
+]
+
+[project.scripts]
+discord-spy = "discord_spy.main:main"
+
+[tool.uv]
+package = true
