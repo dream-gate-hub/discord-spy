@@ -50,12 +50,21 @@ async def handle_message(
         logger.error(f"AI filter error: {e}")
         return
 
-    logger.info(f"Filter result: matched={result.matched}, summary={result.summary[:50]}...")
+    logger.info(
+        f"Filter result: matched={result.matched}, summary={result.summary[:50]}..."
+    )
 
     # Send to Feishu if matched
     if result.matched:
         title = f"{server_name} / {channel_name}"
-        await send_to_feishu(title, result.summary, jump_url)
+        await send_to_feishu(
+            title=title,
+            summary=result.summary,
+            translation=result.translation,
+            original_text=content,
+            tags=result.tags,
+            message_url=jump_url,
+        )
         logger.info(f"Notification sent for message from {author}")
 
 

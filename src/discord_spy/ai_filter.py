@@ -13,6 +13,8 @@ class FilterResult(BaseModel):
 
     matched: bool
     summary: str
+    translation: str
+    tags: list[str]
 
 
 def create_filter_agent() -> Agent[None, FilterResult]:
@@ -25,8 +27,10 @@ User's filter criteria:
 Based on the message content, return:
 - matched: true if the message matches the criteria, false otherwise
 - summary: A brief summary of the message in Chinese (1-2 sentences). If matched, highlight why it's relevant.
+- translation: A full translation of the message content into Chinese.
+- tags: A list of relevant tags (e.g. ['coding', 'bug', 'feature']). Include 'coding' if the content discusses HTML, API, tech, app development, HTML roles, or gameplay mechanics.
 
-Always respond in Chinese for the summary."""
+Always respond in Chinese for the summary and translation."""
 
     # Create model with optional base_url
     if config.openai_base_url:

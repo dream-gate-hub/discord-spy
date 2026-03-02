@@ -25,10 +25,7 @@ class DiscordSpyClient(discord.Client):
         Args:
             message_handler: Async callback for handling messages
         """
-        intents = discord.Intents.default()
-        intents.message_content = True
-        intents.guilds = True
-        super().__init__(intents=intents)
+        super().__init__()
 
         self._message_handler = message_handler
         self._watched_channels = set(config.discord_channels)
@@ -63,7 +60,9 @@ class DiscordSpyClient(discord.Client):
         server_name = message.guild.name if message.guild else "Direct Message"
         jump_url = message.jump_url
 
-        logger.debug(f"Message from {author} in {server_name}/{channel_name}: {content[:50]}...")
+        logger.debug(
+            f"Message from {author} in {server_name}/{channel_name}: {content[:50]}..."
+        )
 
         # Call the message handler
         try:
@@ -100,7 +99,9 @@ class TokenManager:
         """
         if self._current_index + 1 < len(self._tokens):
             self._current_index += 1
-            logger.info(f"Switched to token {self._current_index + 1}/{len(self._tokens)}")
+            logger.info(
+                f"Switched to token {self._current_index + 1}/{len(self._tokens)}"
+            )
             return True
         return False
 
@@ -126,7 +127,9 @@ async def run_client(message_handler: MessageHandler) -> None:
         client = DiscordSpyClient(message_handler)
 
         try:
-            logger.info(f"Starting Discord client with token {token_manager._current_index + 1}...")
+            logger.info(
+                f"Starting Discord client with token {token_manager._current_index + 1}..."
+            )
             await client.start(token)
         except discord.LoginFailure as e:
             logger.error(f"Login failed: {e}")
