@@ -37,6 +37,7 @@ class Config:
 
     # Feishu
     feishu_webhooks: list[str] = field(default_factory=list)
+    feishu_tipsy_webhooks: list[str] = field(default_factory=list)
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -49,6 +50,7 @@ class Config:
             openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
             filter_prompt=os.getenv("FILTER_PROMPT", ""),
             feishu_webhooks=_parse_list(os.getenv("FEISHU_WEBHOOKS")),
+            feishu_tipsy_webhooks=_parse_list(os.getenv("FEISHU_TIPSY_WEBHOOKS")),
         )
 
     def validate(self) -> list[str]:

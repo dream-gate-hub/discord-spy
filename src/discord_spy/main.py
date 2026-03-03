@@ -64,6 +64,8 @@ async def handle_message(
             original_text=content,
             tags=result.tags,
             message_url=jump_url,
+            server_name=server_name,
+            channel_name=channel_name,
         )
         logger.info(f"Notification sent for message from {author}")
 
@@ -81,6 +83,10 @@ def main() -> None:
     logger.info(f"Watching {len(config.discord_channels)} channel(s)")
     logger.info(f"Using {len(config.discord_tokens)} token(s)")
     logger.info(f"Sending to {len(config.feishu_webhooks)} Feishu webhook(s)")
+    if config.feishu_tipsy_webhooks:
+        logger.info(
+            f"Tipsy routing enabled: {len(config.feishu_tipsy_webhooks)} webhook(s)"
+        )
 
     # Handle graceful shutdown
     loop = asyncio.new_event_loop()

@@ -8,6 +8,7 @@ Discord 消息监听工具，使用用户 Token 监听指定频道消息，通�
 - 支持监听多个频道
 - 使用 AI（OpenAI 兼容 API）智能过滤消息
 - 支持多个飞书 Webhook 推送
+- 支持按服务器/频道名称路由飞书 Webhook（如包含 `tipsy`）
 - Docker 部署支持
 
 ## 快速开始
@@ -109,6 +110,12 @@ FILTER_PROMPT=关于 Python、机器学习、AI 技术的讨论
 | 环境变量 | 必填 | 说明 |
 |----------|------|------|
 | `FEISHU_WEBHOOKS` | 是 | 飞书机器人 Webhook 地址，多个用逗号分隔 |
+| `FEISHU_TIPSY_WEBHOOKS` | 否 | 当服务器名或频道名包含 `tipsy`（不区分大小写）时，优先推送到这些 Webhook（多个用逗号分隔） |
+
+路由规则：
+
+- 命中 `tipsy`：发送到 `FEISHU_TIPSY_WEBHOOKS`（若已配置）
+- 未命中或未配置：发送到 `FEISHU_WEBHOOKS`
 
 **获取飞书 Webhook：**
 
@@ -136,6 +143,7 @@ docker run \
   -e OPENAI_API_KEY=sk-xxx \
   -e FILTER_PROMPT="监控关键词" \
   -e FEISHU_WEBHOOKS=https://open.feishu.cn/... \
+  -e FEISHU_TIPSY_WEBHOOKS=https://open.feishu.cn/... \
   discord-spy
 ```
 

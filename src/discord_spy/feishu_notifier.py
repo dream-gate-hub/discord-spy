@@ -17,6 +17,8 @@ async def send_to_feishu(
     original_text: str,
     tags: list[str],
     message_url: str,
+    server_name: str,
+    channel_name: str,
 ) -> None:
     """Send notification to all configured Feishu webhooks.
 
@@ -27,6 +29,8 @@ async def send_to_feishu(
         original_text: The original message text
         tags: List of tags associated with the message
         message_url: Discord message jump URL
+        server_name: Discord server name
+        channel_name: Discord channel name
     """
     tags_str = ", ".join(tags) if tags else "none"
 
@@ -61,12 +65,27 @@ async def send_to_feishu(
         },
     }
 
+    target_webhooks = _select_webhooks(server_name, channel_name)
+    if not target_webhooks:
+        logger.warning("No Feishu webhook configured for this message")
+        return
+
     async with httpx.AsyncClient() as client:
-        tasks = [
-            _send_webhook(client, webhook, payload)
-            for webhook in config.feishu_webhooks
-        ]
+        tasks = [_send_webhook(client, webhook, payload) for webhook in target_webhooks]
         await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def _select_webhooks(server_name: str, channel_name: str) -> list[str]:
+    """Pick webhook targets based on server/channel routing rules."""
+    target_text = f"{server_name}/{channel_name}".casefold()
+    if (
+        "tipsy" in target_text
+        and config.feishu_tipsy_webhooks
+    ):
+        logger.info("Routing tipsy message to FEISHU_TIPSY_WEBHOOKS")
+        return config.feishu_tipsy_webhooks
+
+    return config.feishu_webhooks
 
 
 async def _send_webhook(
