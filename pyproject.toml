@@ -5,6 +5,7 @@ description = "Discord message monitor with AI filtering and Feishu notification
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "aiosqlite>=0.20.0",
     "discord-py-self>=2.1.0",
     "httpx>=0.28.1",
     "pydantic>=2.12.5",

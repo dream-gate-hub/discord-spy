@@ -75,17 +75,25 @@ async def send_to_feishu(
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+def is_tipsy_message(server_name: str, channel_name: str) -> bool:
+    """Check if a message belongs to the tipsy product based on server/channel name."""
+    target_text = f"{server_name}/{channel_name}".casefold()
+    return "tipsy" in target_text
+
+
 def _select_webhooks(server_name: str, channel_name: str) -> list[str]:
     """Pick webhook targets based on server/channel routing rules."""
-    target_text = f"{server_name}/{channel_name}".casefold()
-    if (
-        "tipsy" in target_text
-        and config.feishu_tipsy_webhooks
-    ):
+    if is_tipsy_message(server_name, channel_name) and config.feishu_tipsy_webhooks:
         logger.info("Routing tipsy message to FEISHU_TIPSY_WEBHOOKS")
         return config.feishu_tipsy_webhooks
 
     return config.feishu_webhooks
+
+
+async def send_webhook_payload(webhook_url: str, payload: dict) -> None:
+    """Send a pre-built payload to a single Feishu webhook."""
+    async with httpx.AsyncClient() as client:
+        await _send_webhook(client, webhook_url, payload)
 
 
 async def _send_webhook(
