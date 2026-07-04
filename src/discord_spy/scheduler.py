@@ -41,6 +41,7 @@ async def run_scheduler() -> None:
 
         logger.info("Triggering daily report...")
         try:
-            await run_daily_report()
+            report_date = datetime.now(UTC_PLUS_8).date()
+            await run_daily_report(report_date=report_date)
         except Exception as e:
             logger.error(f"Daily report failed: {e}", exc_info=True)

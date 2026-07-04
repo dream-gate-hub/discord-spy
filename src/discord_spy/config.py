@@ -21,6 +21,13 @@ def _parse_int_list(value: str | None) -> list[int]:
     return [int(item.strip()) for item in value.split(",") if item.strip()]
 
 
+def _parse_bool(value: str | None, default: bool = False) -> bool:
+    """Parse a boolean environment variable."""
+    if value is None:
+        return default
+    return value.strip().casefold() in {"1", "true", "yes", "on"}
+
+
 @dataclass
 class Config:
     """Application configuration."""
@@ -47,6 +54,11 @@ class Config:
     report_api_key: str = ""
     report_base_url: str = ""
     report_hour: int = 9
+    report_stream: bool = True
+    report_stream_debounce: float = 2.0
+    report_batch_size: int = 80
+    report_output_dir: str = ""
+    feishu_payload_max_bytes: int = 40_000
     report_prompt: str = (
         "从社区消息中识别以下关键信号并按重要程度排序：\n"
         "1. 产品 bug 和故障报告（尤其是影响多人的）\n"
@@ -74,11 +86,20 @@ class Config:
             report_api_key=os.getenv("REPORT_API_KEY", ""),
             report_base_url=os.getenv("REPORT_BASE_URL", ""),
             report_hour=int(os.getenv("REPORT_HOUR", "9")),
+            report_stream=_parse_bool(os.getenv("REPORT_STREAM"), default=True),
+            report_stream_debounce=float(os.getenv("REPORT_STREAM_DEBOUNCE", "2.0")),
+            report_batch_size=int(os.getenv("REPORT_BATCH_SIZE", "80")),
+            report_output_dir=os.getenv("REPORT_OUTPUT_DIR", ""),
+            feishu_payload_max_bytes=int(os.getenv("FEISHU_PAYLOAD_MAX_BYTES", "40000")),
             report_prompt=os.getenv("REPORT_PROMPT", "").strip() or cls.report_prompt,
         )
 
     def validate(self) -> list[str]:
-        """Validate configuration and return list of errors."""
+        """Validate service configuration and return list of errors."""
+        return self.validate_service()
+
+    def validate_service(self) -> list[str]:
+        """Validate configuration for the long-running Discord listener."""
         errors = []
         if not self.discord_tokens:
             errors.append("DISCORD_TOKENS is required")
@@ -90,6 +111,24 @@ class Config:
             errors.append("FILTER_PROMPT is required")
         if not self.feishu_webhooks:
             errors.append("FEISHU_WEBHOOKS is required")
+        errors.extend(self.validate_report())
+        return errors
+
+    def validate_report(self) -> list[str]:
+        """Validate configuration required to generate and deliver reports."""
+        errors = []
+        if not (self.report_api_key or self.openai_api_key):
+            errors.append("REPORT_API_KEY or OPENAI_API_KEY is required")
+        if not (0 <= self.report_hour <= 23):
+            errors.append("REPORT_HOUR must be between 0 and 23")
+        if self.report_batch_size < 0:
+            errors.append("REPORT_BATCH_SIZE must be >= 0")
+        if self.report_stream_debounce < 0:
+            errors.append("REPORT_STREAM_DEBOUNCE must be >= 0")
+        if not (self.feishu_webhooks or self.feishu_tipsy_webhooks):
+            errors.append("FEISHU_WEBHOOKS or FEISHU_TIPSY_WEBHOOKS is required")
+        if self.feishu_payload_max_bytes < 0:
+            errors.append("FEISHU_PAYLOAD_MAX_BYTES must be >= 0")
         return errors
 
 

@@ -1,10 +1,12 @@
 """Main entry point for Discord Spy."""
 
+import argparse
 import asyncio
 import logging
 import os
 import signal
 import sys
+from datetime import date
 
 from .ai_filter import create_filter_agent, filter_message
 from .config import config
@@ -13,12 +15,58 @@ from .discord_client import run_client
 from .feishu_notifier import is_tipsy_message
 from .scheduler import run_scheduler
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
 logger = logging.getLogger(__name__)
+
+
+def _configure_logging() -> None:
+    """Configure process logging once."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
+
+
+def _parse_date(value: str) -> date:
+    """Parse a YYYY-MM-DD date for a daily report run."""
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("date must use YYYY-MM-DD format") from exc
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """Build the CLI parser."""
+    parser = argparse.ArgumentParser(prog="discord-spy")
+    subparsers = parser.add_subparsers(dest="command")
+
+    report_parser = subparsers.add_parser(
+        "run-report",
+        help="run one daily report job without starting the Discord listener",
+    )
+    target = report_parser.add_mutually_exclusive_group(required=True)
+    target.add_argument(
+        "--date",
+        type=_parse_date,
+        help="UTC+8 report date to run, e.g. 2026-07-04",
+    )
+    target.add_argument(
+        "--all-unreported",
+        action="store_true",
+        help="run the legacy behavior over every currently unreported message",
+    )
+    report_parser.add_argument(
+        "--include-reported",
+        action="store_true",
+        help="include already reported messages for the selected --date window",
+    )
+    report_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="optional timeout in seconds for the manual report run",
+    )
+
+    return parser
 
 
 async def handle_message(
@@ -74,10 +122,55 @@ async def handle_message(
         logger.info(f"Message from {author} saved to database (is_tipsy={tipsy})")
 
 
-def main() -> None:
-    """Main entry point."""
+async def _run_manual_report(args: argparse.Namespace) -> None:
+    """Run one report from the CLI."""
+    from .daily_report import run_daily_report
+
+    errors = config.validate_report()
+    if args.include_reported and args.date is None:
+        errors.append("--include-reported requires --date")
+    if errors:
+        for error in errors:
+            logger.error(f"Config error: {error}")
+        sys.exit(1)
+
+    os.makedirs(os.path.dirname(config.db_path) or ".", exist_ok=True)
+    await init_db(config.db_path)
+
+    if args.date:
+        logger.info(
+            "Running manual daily report for report_date=%s include_reported=%s",
+            args.date.isoformat(),
+            args.include_reported,
+        )
+    else:
+        logger.info("Running manual daily report for all currently unreported messages")
+
+    report_coro = run_daily_report(
+        report_date=args.date,
+        include_reported=args.include_reported,
+    )
+    try:
+        if args.timeout:
+            completed_successfully = await asyncio.wait_for(
+                report_coro,
+                timeout=args.timeout,
+            )
+        else:
+            completed_successfully = await report_coro
+    except TimeoutError:
+        logger.error("Manual daily report timed out after %.1f seconds", args.timeout)
+        sys.exit(1)
+
+    if not completed_successfully:
+        logger.error("Manual daily report finished with errors")
+        sys.exit(1)
+
+
+def _run_service() -> None:
+    """Run the long-lived Discord listener and scheduler."""
     # Validate configuration
-    errors = config.validate()
+    errors = config.validate_service()
     if errors:
         for error in errors:
             logger.error(f"Config error: {error}")
@@ -121,6 +214,19 @@ def main() -> None:
         logger.info("Interrupted")
     finally:
         loop.close()
+
+
+def main() -> None:
+    """Main entry point."""
+    _configure_logging()
+    parser = _build_parser()
+    args = parser.parse_args()
+
+    if args.command == "run-report":
+        asyncio.run(_run_manual_report(args))
+        return
+
+    _run_service()
 
 
 if __name__ == "__main__":

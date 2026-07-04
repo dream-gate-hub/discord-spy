@@ -147,6 +147,22 @@ docker run \
   discord-spy
 ```
 
+### 手动补跑日报
+
+在容器 shell 内只跑某一天的日报，不会启动 Discord 登录或监听：
+
+```bash
+uv run discord-spy run-report --date 2026-07-04 --timeout 1200
+```
+
+`--date` 使用 UTC+8 的日报日期。例如 `2026-07-04` 会处理 `2026-07-03 09:00` 到 `2026-07-04 09:00` UTC+8 这个窗口内的未报告消息。默认使用流式模型响应，避免大日报在非流式等待完整响应时被上游断开。需要回退非流式时可设置：
+
+```bash
+REPORT_STREAM=false uv run discord-spy run-report --date 2026-07-04
+```
+
+如果日报卡片过大，程序会先把完整报告保存到本地 `reports/<date>/`（Docker 中默认在数据库目录旁边），再向飞书发送一张包含本地文件路径的短通知。只有飞书发送成功后，消息才会标记为已报告。
+
 ## Railway 部署
 
 1. Fork 或上传代码到 GitHub

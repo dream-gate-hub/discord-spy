@@ -2,12 +2,27 @@
 
 import asyncio
 import logging
+from dataclasses import dataclass
+from time import monotonic
 
 import httpx
 
 from .config import config
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class WebhookSendResult:
+    """Delivery result for one Feishu webhook."""
+
+    webhook_preview: str
+    success: bool
+    elapsed_seconds: float
+    status_code: int | None = None
+    error: str = ""
+    timed_out: bool = False
+    response_text: str = ""
 
 
 async def send_to_feishu(
@@ -90,17 +105,17 @@ def _select_webhooks(server_name: str, channel_name: str) -> list[str]:
     return config.feishu_webhooks
 
 
-async def send_webhook_payload(webhook_url: str, payload: dict) -> None:
+async def send_webhook_payload(webhook_url: str, payload: dict) -> WebhookSendResult:
     """Send a pre-built payload to a single Feishu webhook."""
     async with httpx.AsyncClient() as client:
-        await _send_webhook(client, webhook_url, payload)
+        return await _send_webhook(client, webhook_url, payload)
 
 
 async def _send_webhook(
     client: httpx.AsyncClient,
     webhook_url: str,
     payload: dict,
-) -> None:
+) -> WebhookSendResult:
     """Send payload to a single Feishu webhook.
 
     Args:
@@ -108,6 +123,8 @@ async def _send_webhook(
         webhook_url: Feishu webhook URL
         payload: Message payload
     """
+    webhook_preview = f"{webhook_url[:50]}..."
+    started = monotonic()
     try:
         response = await client.post(
             webhook_url,
@@ -116,6 +133,64 @@ async def _send_webhook(
             timeout=10.0,
         )
         response.raise_for_status()
-        logger.info(f"Sent notification to Feishu: {webhook_url[:50]}...")
+        elapsed = monotonic() - started
+        logger.info(
+            "Sent notification to Feishu: webhook=%s status=%s elapsed=%.2fs",
+            webhook_preview,
+            response.status_code,
+            elapsed,
+        )
+        return WebhookSendResult(
+            webhook_preview=webhook_preview,
+            success=True,
+            status_code=response.status_code,
+            elapsed_seconds=elapsed,
+            response_text=response.text[:300],
+        )
+    except httpx.TimeoutException as e:
+        elapsed = monotonic() - started
+        logger.error(
+            "Feishu webhook timed out: webhook=%s elapsed=%.2fs error=%s",
+            webhook_preview,
+            elapsed,
+            e,
+        )
+        return WebhookSendResult(
+            webhook_preview=webhook_preview,
+            success=False,
+            elapsed_seconds=elapsed,
+            error=str(e),
+            timed_out=True,
+        )
+    except httpx.HTTPStatusError as e:
+        elapsed = monotonic() - started
+        response_text = e.response.text[:500]
+        logger.error(
+            "Feishu webhook returned HTTP error: webhook=%s status=%s elapsed=%.2fs response=%s",
+            webhook_preview,
+            e.response.status_code,
+            elapsed,
+            response_text,
+        )
+        return WebhookSendResult(
+            webhook_preview=webhook_preview,
+            success=False,
+            status_code=e.response.status_code,
+            elapsed_seconds=elapsed,
+            error=str(e),
+            response_text=response_text,
+        )
     except httpx.HTTPError as e:
-        logger.error(f"Failed to send to Feishu webhook {webhook_url[:50]}...: {e}")
+        elapsed = monotonic() - started
+        logger.error(
+            "Failed to send to Feishu webhook: webhook=%s elapsed=%.2fs error=%s",
+            webhook_preview,
+            elapsed,
+            e,
+        )
+        return WebhookSendResult(
+            webhook_preview=webhook_preview,
+            success=False,
+            elapsed_seconds=elapsed,
+            error=str(e),
+        )

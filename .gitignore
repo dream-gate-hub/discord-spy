@@ -13,6 +13,13 @@ venv/
 # Environment variables
 .env
 
+# Local runtime data
+data/
+reports/
+*.db
+*.sqlite
+*.sqlite3
+
 # IDE
 .idea/
 .vscode/

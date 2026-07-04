@@ -44,4 +44,9 @@
 | `REPORT_API_KEY` | No | 复用 `OPENAI_API_KEY` | 日报模型 API key |
 | `REPORT_BASE_URL` | No | 复用 `OPENAI_BASE_URL` | 日报模型 base URL |
 | `REPORT_HOUR` | No | `9` | 日报发送时间（UTC+8 小时） |
+| `REPORT_STREAM` | No | `true` | 日报生成是否使用 OpenAI-compatible streaming；用于避免大日报非流式等待时被上游 idle 断连 |
+| `REPORT_STREAM_DEBOUNCE` | No | `2.0` | 流式结构化输出 partial validation/log debounce 秒数 |
+| `REPORT_BATCH_SIZE` | No | `80` | 大日报自动分批大小；设为 `0` 表示整天一次模型请求 |
+| `REPORT_OUTPUT_DIR` | No | `DB_PATH` 同目录下 `reports/` | 生成日报、过大 payload、发送失败 payload 的本地归档目录 |
+| `FEISHU_PAYLOAD_MAX_BYTES` | No | `40000` | 飞书卡片 JSON 大小预检阈值；超过时保存完整报告并发送本地文件短通知，设为 `0` 禁用预检 |
 | `REPORT_PROMPT` | No | 内置默认 prompt | 日报分析目标 prompt |

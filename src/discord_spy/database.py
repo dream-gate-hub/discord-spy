@@ -3,6 +3,7 @@
 import json
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import aiosqlite
 
@@ -27,6 +28,15 @@ CREATE TABLE IF NOT EXISTS messages (
 
 # Module-level connection holder
 _db_path: str = ""
+
+
+def _sqlite_timestamp(value: datetime | str) -> str:
+    """Format a timestamp for SQLite CURRENT_TIMESTAMP comparisons."""
+    if isinstance(value, str):
+        return value
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.strftime("%Y-%m-%d %H:%M:%S")
 
 
 async def init_db(db_path: str) -> None:
@@ -95,14 +105,35 @@ class StoredMessage:
     created_at: str
 
 
-async def get_unreported_messages(is_tipsy: bool) -> list[StoredMessage]:
-    """Get all messages that haven't been included in a daily report yet."""
+async def get_messages_for_report(
+    is_tipsy: bool,
+    *,
+    created_at_start: datetime | str | None = None,
+    created_at_end: datetime | str | None = None,
+    include_reported: bool = False,
+) -> list[StoredMessage]:
+    """Get messages for a daily report, optionally limited to a time window."""
+    conditions = ["is_tipsy = ?"]
+    params: list[object] = [is_tipsy]
+
+    if not include_reported:
+        conditions.insert(0, "reported = 0")
+    if created_at_start is not None:
+        conditions.append("created_at >= ?")
+        params.append(_sqlite_timestamp(created_at_start))
+    if created_at_end is not None:
+        conditions.append("created_at < ?")
+        params.append(_sqlite_timestamp(created_at_end))
+
+    query = (
+        "SELECT * FROM messages WHERE "
+        + " AND ".join(conditions)
+        + " ORDER BY created_at ASC"
+    )
+
     async with aiosqlite.connect(_db_path) as db:
         db.row_factory = aiosqlite.Row
-        cursor = await db.execute(
-            "SELECT * FROM messages WHERE reported = 0 AND is_tipsy = ? ORDER BY created_at ASC",
-            (is_tipsy,),
-        )
+        cursor = await db.execute(query, params)
         rows = await cursor.fetchall()
         return [
             StoredMessage(
@@ -120,6 +151,11 @@ async def get_unreported_messages(is_tipsy: bool) -> list[StoredMessage]:
             )
             for row in rows
         ]
+
+
+async def get_unreported_messages(is_tipsy: bool) -> list[StoredMessage]:
+    """Get all messages that haven't been included in a daily report yet."""
+    return await get_messages_for_report(is_tipsy)
 
 
 async def mark_as_reported(message_ids: list[int]) -> None:

@@ -13,3 +13,6 @@
 ## Reference
 - [Configuration](reference/configuration.md) — 环境变量配置项完整参考
 - [Data Models](reference/data-models.md) — 核心数据模型和流转关系
+
+## Memory
+- [Daily Report Backfill Reflection](memory/reflections/2026-07-04-daily-report-backfill.md) — 手动补跑、流式日报生成和飞书发送保护的经验记录
